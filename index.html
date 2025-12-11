@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#4A769B">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Nascentes">
+    <title>Nascentes - Transporte</title>
+
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-152x152.png">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Reset e Base */
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #1a1a1a; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+        
+        /* Phone Frame (Simulação de Celular) */
+        #phoneFrame { width: 100%; max-width: 390px; height: 844px; max-height: 95vh; background: #000; border-radius: 50px; overflow: hidden; box-shadow: 0 30px 100px rgba(0,0,0,0.8), 0 0 0 10px #2a2a2a, 0 0 0 12px #1a1a1a; position: relative; }
+        #phoneFrame::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 130px; height: 28px; background: #000; border-radius: 0 0 20px 20px; z-index: 10000; }
+        .screen { width: 100%; height: 100%; position: absolute; top: 0; left: 0; opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0.4s; display: flex; flex-direction: column; }
+        .screen.active { opacity: 1; visibility: visible; }
+
+        /* Estilos Comuns de Botões e Cards */
+        .btn-primary { background: white; color: #4A769B; border: none; padding: 16px 50px; border-radius: 50px; font-size: 1.1rem; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,0.25); transition: transform 0.2s; display: inline-flex; align-items: center; gap: 10px; }
+        .btn-primary:active { transform: scale(0.98); }
+        .btn-install, .btn-skip, .btn-continue, .btn-submit, .btn-notify { transition: transform 0.2s; }
+        .btn-install:active, .btn-skip:active, .btn-continue:active, .btn-submit:active, .btn-notify:active { transform: scale(0.98); }
+
+        /* TELA 0: INSTALAÇÃO */
+        #installScreen { background: linear-gradient(135deg, #4A769B 0%, #3d6380 100%); justify-content: center; align-items: center; z-index: 10000; padding: 20px; text-align: center; }
+        .install-card { background: rgba(255,255,255,0.1); border-radius: 24px; padding: 40px 24px; max-width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); animation: slideUp 0.5s; }
+        @keyframes slideUp { from { transform: translateY(100px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .install-icon { width: 100px; height: 100px; background: rgba(255,255,255,0.2); border-radius: 50%; margin: 0 auto 30px; display: flex; align-items: center; justify-content: center; font-size: 3rem; border: 3px solid white; animation: bounce 2s infinite; overflow: hidden; }
+        @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        #installScreen h2 { font-size: 1.8rem; color: white; margin-bottom: 15px; font-weight: 800; }
+        #installScreen p { font-size: 1rem; color: rgba(255,255,255,0.9); margin-bottom: 12px; font-weight: 600; line-height: 1.6; }
+        .install-features { background: rgba(255,255,255,0.1); border-radius: 16px; padding: 20px; margin: 24px 0; text-align: left; }
+        .install-feature { display: flex; align-items: center; gap: 12px; color: rgba(255,255,255,0.9); margin-bottom: 12px; font-size: 0.95rem; }
+        .install-feature i { font-size: 1.2rem; color: #00D9A3; }
+        .install-buttons { display: flex; flex-direction: column; gap: 12px; margin-top: 30px; }
+        .btn-install { padding: 16px; background: white; color: #4A769B; border: none; border-radius: 16px; font-weight: 700; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+        .btn-skip { padding: 16px; background: rgba(255,255,255,0.2); color: white; border: 2px solid white; border-radius: 16px; font-weight: 700; font-size: 1rem; cursor: pointer; }
+
+        /* TELA 1: BOAS-VINDAS */
+        #welcomeScreen { background: linear-gradient(135deg, #4A769B 0%, #3d6380 100%); justify-content: center; align-items: center; padding: 60px 30px 40px; text-align: center; }
+        .logo-box { width: 160px; height: 160px; background: white; border-radius: 35px; display: flex; align-items: center; justify-content: center; margin-bottom: 40px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); padding: 25px; }
+        .logo-box img { width: 130%; height: 130%; object-fit: contain; }
+        #welcomeScreen h1 { font-size: 1.8rem; font-weight: 700; color: white; margin-bottom: 15px; line-height: 1.3; }
+        #welcomeScreen p { font-size: 1rem; color: rgba(255,255,255,0.85); margin-bottom: 50px; line-height: 1.5; }
+
+        /* TELA 2: REGRAS */
+        #rulesScreen { background: #0a0e12; }
+        .header-rules { background: linear-gradient(135deg, #4A769B 0%, #3d6380 100%); padding: 50px 20px 25px; text-align: center; }
+        .header-rules h2 { font-size: 1.6rem; color: white; margin-bottom: 8px; }
+        .header-rules p { font-size: 0.9rem; color: rgba(255,255,255,0.8); }
+        .rules-body { flex: 1; overflow-y: auto; padding: 20px; }
+        .rule-item { background: #131920; padding: 15px; border-radius: 14px; margin-bottom: 10px; display: flex; gap: 12px; align-items: center; }
+        .rule-icon { width: 36px; height: 36px; background: rgba(74,118,155,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+        .rule-icon i { color: #7A9BB7; font-size: 1.1rem; }
+        .rule-text { flex: 1; font-size: 0.9rem; line-height: 1.5; color: white; }
+        .voice-section { background: rgba(74,118,155,0.1); border: 2px solid #4A769B; padding: 18px; border-radius: 16px; margin: 20px 0; }
+        .voice-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .voice-section h3 { color: white; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+        .voice-section p { color: rgba(255,255,255,0.7); font-size: 0.85rem; }
+        .switch { position: relative; width: 52px; height: 30px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #333; border-radius: 30px; transition: 0.3s; }
+        .slider:before { position: absolute; content: ""; height: 22px; width: 22px; left: 4px; bottom: 4px; background: white; border-radius: 50%; transition: 0.3s; }
+        input:checked + .slider { background: #00D9A3; }
+        input:checked + .slider:before { transform: translateX(22px); }
+        .accept-box { display: flex; align-items: center; gap: 10px; margin: 20px 0; padding: 16px; background: #131920; border-radius: 14px; border: 2px solid #4A769B; }
+        .accept-box input[type="checkbox"] { width: 20px; height: 20px; accent-color: #00D9A3; }
+        .accept-box label { color: white; font-size: 0.95rem; }
+        .btn-continue { width: 100%; padding: 16px; background: linear-gradient(135deg, #00D9A3 0%, #00b386 100%); color: white; border: none; border-radius: 14px; font-weight: 700; font-size: 1.05rem; cursor: pointer; box-shadow: 0 8px 20px rgba(0,217,163,0.3); display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 15px; }
+        .btn-continue:disabled { background: #333; color: #666; cursor: not-allowed; box-shadow: none; }
+
+        /* TELA 3: MAPA */
+        #mapScreen { background: #0a0e12; }
+        .map-header { background: linear-gradient(135deg, #4A769B 0%, #3d6380 100%); padding: 50px 15px 12px; display: flex; justify-content: space-between; align-items: center; }
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .logo-small { width: 40px; height: 40px; background: rgba(255,255,255,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 6px; font-size: 1.2rem; color: white; }
+        .header-title h1 { font-size: 0.95rem; color: white; font-weight: 700; }
+        .header-title p { font-size: 0.7rem; color: rgba(255,255,255,0.7); }
+        .header-buttons { display: flex; gap: 6px; }
+        .btn-icon { width: 36px; height: 36px; background: rgba(255,255,255,0.15); border: none; border-radius: 8px; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .btn-icon.active { background: #00D9A3; }
+        .btn-icon:active { transform: scale(0.95); }
+
+        #busStatusBanner { background: linear-gradient(135deg, #FFB800 0%, #f59e0b 100%); padding: 12px 16px; display: none; align-items: center; justify-content: space-between; animation: slideDown 0.5s; }
+        #busStatusBanner.show { display: flex; }
+        @keyframes slideDown { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .status-text { display: flex; align-items: center; gap: 10px; color: #000; font-weight: 700; font-size: 0.9rem; }
+        .status-icon { width: 32px; height: 32px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(255,255,255, 0); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255, 0); } }
+        .btn-track-toggle { padding: 8px 16px; background: white; color: #FFB800; border: none; border-radius: 50px; font-weight: 700; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        .btn-track-toggle.tracking { background: #00D9A3; color: white; }
+
+        #mapContainer { flex: 1; position: relative; }
+        #map { width: 100%; height: 100%; }
+        .fab-group { position: absolute; bottom: 20px; right: 15px; display: flex; flex-direction: column; gap: 10px; z-index: 999; }
+        .fab { width: 50px; height: 50px; background: linear-gradient(135deg, #4A769B 0%, #3d6380 100%); border: none; border-radius: 50%; color: white; font-size: 1.2rem; cursor: pointer; box-shadow: 0 6px 18px rgba(74,118,155,0.5); display: flex; align-items: center; justify-content: center; transition: transform 0.2s; position: relative; }
+        .fab:active { transform: scale(0.95); }
+        .fab.voice-active { background: linear-gradient(135deg, #FF4757 0%, #c9302c 100%); animation: pulse 1.5s infinite; }
+        .fab-badge { position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; background: #FF4757; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 900; border: 2px solid #0a0e12; color: white; }
+        .fab-badge.show { display: flex; }
+
+        #formSheet { position: absolute; bottom: 0; left: 0; right: 0; background: #131920; border-radius: 20px 20px 0 0; padding: 18px 18px 30px; transform: translateY(100%); transition: transform 0.4s; z-index: 1500; box-shadow: 0 -8px 30px rgba(0,0,0,0.6); max-height: 65%; overflow-y: auto; }
+        #formSheet.show { transform: translateY(0); }
+        .sheet-handle { width: 35px; height: 4px; background: #666; border-radius: 2px; margin: 0 auto 18px; }
+        .form-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+        .form-title h3 { font-size: 1.2rem; color: white; display: flex; align-items: center; gap: 8px; }
+        .btn-close { width: 30px; height: 30px; background: #1a2330; border: none; border-radius: 50%; color: #999; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .btn-close:active { transform: scale(0.95); }
+
+        .form-field { margin-bottom: 15px; }
+        .form-field label { display: block; font-size: 0.75rem; color: #8e9aaf; font-weight: 600; margin-bottom: 7px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .input-group { position: relative; }
+        .input-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #666; }
+        .form-field input, .form-field select { width: 100%; padding: 13px 13px 13px 40px; background: #1a2330; border: 2px solid transparent; border-radius: 12px; color: white; font-size: 0.9rem; font-family: inherit; transition: border 0.3s; }
+        .form-field input:focus, .form-field select:focus { border-color: #4A769B; outline: none; }
+        .btn-mic { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; background: #4A769B; border: none; border-radius: 8px; color: white; cursor: pointer; }
+        .btn-mic:active { transform: translateY(-50%) scale(0.95); }
+        .btn-submit { width: 100%; padding: 15px; background: linear-gradient(135deg, #4A769B 0%, #3d6380 100%); color: white; border: none; border-radius: 12px; font-weight: 700; font-size: 1rem; cursor: pointer; box-shadow: 0 6px 18px rgba(74,118,155,0.4); display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; }
+
+        /* MODAIS */
+        #proximityModal, #rainyWeatherModal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: none; justify-content: center; align-items: center; z-index: 10003; padding: 20px; }
+        #proximityModal.show, #rainyWeatherModal.show { display: flex; }
+        .proximity-card { background: linear-gradient(135deg, #FFB800 0%, #f59e0b 100%); border-radius: 24px; padding: 30px 24px; max-width: 90%; text-align: center; box-shadow: 0 20px 60px rgba(255,184,0,0.5); animation: slideUp 0.5s; }
+        .proximity-icon { width: 80px; height: 80px; background: white; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; animation: bounce 1s infinite; }
+        .proximity-card h2 { color: #000; font-size: 1.6rem; margin-bottom: 10px; }
+        .proximity-card p { color: rgba(0,0,0,0.8); font-size: 1rem; margin-bottom: 8px; }
+        .proximity-distance { font-size: 2.2rem; font-weight: 900; color: #000; margin-bottom: 15px; }
+        .notification-options { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
+        .btn-notify { width: 100%; padding: 16px; border: none; border-radius: 16px; font-weight: 700; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.2s; }
+        .btn-notify-sound { background: #4A769B; color: white; }
+        .btn-notify-whatsapp { background: #25D366; color: white; }
+        .btn-notify-close { background: #666; color: white; }
+
+        .rainy-card { background: linear-gradient(135deg, #2E5C8A 0%, #1a3a52 100%); border-radius: 24px; padding: 30px 24px; max-width: 90%; text-align: center; box-shadow: 0 20px 60px rgba(46,92,138,0.6); animation: slideUp 0.5s; border: 2px solid #4A769B; }
+        .rainy-icon { font-size: 3rem; margin-bottom: 20px; }
+        .rainy-card h2 { color: white; font-size: 1.6rem; margin-bottom: 10px; }
+        .rainy-card p { color: rgba(255,255,255,0.8); font-size: 1rem; margin-bottom: 8px; }
+        .rainy-warning { color: #FFB800; font-weight: 700; margin-top: 15px; font-size: 1.1rem; }
+        .rainy-instructions { background: rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; margin-top: 20px; }
+        .rainy-instructions p { color: rgba(255,255,255,0.9); font-size: 0.9rem; line-height: 1.4; }
+        .btn-rainy-continue { width: 100%; padding: 16px; background: linear-gradient(135deg, #00D9A3 0%, #00b386 100%); color: white; border: none; border-radius: 14px; font-weight: 700; font-size: 1.05rem; cursor: pointer; box-shadow: 0 8px 20px rgba(0,217,163,0.3); display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 25px; }
+
+        /* TOASTS */
+        .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(150px); background: #131920; color: white; padding: 12px 20px; border-radius: 50px; box-shadow: 0 8px 25px rgba(0,0,0,0.5); font-size: 0.85rem; font-weight: 600; z-index: 10005; display: flex; align-items: center; gap: 8px; transition: transform 0.5s; max-width: 85%; }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        .toast.success { background: #00D9A3; }
+        .toast.error { background: #FF4757; }
+        .toast.warning { background: #FFB800; }
+
+        /* LOADING SPINNER */
+        .loading { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 10006; }
+        .loading.show { display: flex; }
+        .spinner { width: 45px; height: 45px; border: 4px solid rgba(74,118,155,0.2); border-top-color: #4A769B; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* LEAFLET CUSTOM */
+        .leaflet-popup-content-wrapper { background: #131920; color: white; border-radius: 12px; border: 2px solid #4A769B; }
+        .leaflet-popup-tip { background: #131920; }
+        .bus-tracking-marker { display: flex; align-items: center; justify-content: center; }
+        .bus-tracking-marker div { font-size: 2rem; }
+
+        /* Media Queries */
+        @media (max-width: 450px) {
+            body { padding: 0; }
+            #phoneFrame { max-width: 100%; height: 100vh; max-height: 100vh; border-radius: 0; box-shadow: none; }
+            #phoneFrame::before { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="phoneFrame">
+        <!-- TELA 0: INSTALAÇÃO -->
+        <div id="installScreen" class="screen active">
+            <div class="install-card">
+                <div class="install-icon">
+                    <img src="logotipo1.png" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:50%;">
+                </div>
+                <h2>Instale o Nascentes</h2>
+                <p>Acesso rápido e alertas importantes diretamente no seu celular.</p>
+                <div class="install-features">
+                    <div class="install-feature"><i class="fas fa-bell"></i> Notificações em tempo real</div>
+                    <div class="install-feature"><i class="fas fa-bus"></i> Rastreie o ônibus no mapa</div>
+                    <div class="install-feature"><i class="fas fa-microphone"></i> Comandos por voz</div>
+                </div>
+                <div class="install-buttons">
+                    <button class="btn-install" id="btnInstallApp"><i class="fas fa-download"></i> Instalar Agora</button>
+                    <button class="btn-skip" id="btnSkipInstall"><i class="fas fa-arrow-right"></i> Continuar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA 1: BOAS-VINDAS -->
+        <div id="welcomeScreen" class="screen">
+            <div class="logo-box"><img src="logotipo1.png" alt="Logo"></div>
+            <h1>Bem-vindo ao<br>Nascentes Vale dos Cristais</h1>
+            <p>Sistema de Marcação de<br>Pontos de Ônibus Internos</p>
+            <button class="btn-primary" onclick="goToRules()">Continuar <i class="fas fa-arrow-right"></i></button>
+        </div>
+
+        <!-- TELA 2: REGRAS -->
+        <div id="rulesScreen" class="screen">
+            <div class="header-rules">
+                <h2>📋 Regras de Uso</h2>
+                <p>Leia antes de continuar</p>
+            </div>
+            <div class="rules-body">
+                <div class="rule-item"><div class="rule-icon"><i class="fas fa-clock"></i></div><div class="rule-text">Solicite com <strong>até 10 minutos</strong> de antecedência</div></div>
+                <div class="rule-item"><div class="rule-icon"><i class="fas fa-ban"></i></div><div class="rule-text">Agendamento <strong>fora do horário</strong> não será atendido</div></div>
+                <div class="rule-item"><div class="rule-icon"><i class="fas fa-calendar-day"></i></div><div class="rule-text">Marcação para o <strong>dia e ponto</strong> do embarque</div></div>
+                <div class="rule-item"><div class="rule-icon"><i class="fas fa-redo"></i></div><div class="rule-text"><strong>Novo agendamento a cada dia</strong></div></div>
+
+                <div class="voice-section">
+                    <div class="voice-header">
+                        <h3><i class="fas fa-microphone"></i> Assistente de Voz</h3>
+                        <label class="switch"><input type="checkbox" id="voiceToggle"><span class="slider"></span></label>
+                    </div>
+                    <p class="voice-desc">Use comandos por voz e ditado nos campos.</p>
+                </div>
+
+                <div class="accept-box">
+                    <input type="checkbox" id="acceptCheck">
+                    <label for="acceptCheck">Li e aceito todas as regras</label>
+                </div>
+                <button class="btn-continue" id="btnGoMap" disabled><i class="fas fa-map-marked-alt"></i> Acessar o Mapa</button>
+            </div>
+        </div>
+
+        <!-- TELA 3: MAPA -->
+        <div id="mapScreen" class="screen">
+            <div class="map-header">
+                <div class="header-left">
+                    <div class="logo-small">🚌</div>
+                    <div class="header-title"><h1>Nascentes</h1><p>Transporte Interno</p></div>
+                </div>
+                <div class="header-buttons">
+                    <button class="btn-icon" id="btnVoiceToggle"><i class="fas fa-microphone-slash"></i></button>
+                    <button class="btn-icon" onclick="backToRules()"><i class="fas fa-info-circle"></i></button>
+                </div>
+            </div>
+
+            <div id="busStatusBanner">
+                <div class="status-text"><div class="status-icon">🚌</div><span id="statusMessage">Aguardando rota...</span></div>
+                <button class="btn-track-toggle" id="btnTrackToggle" onclick="toggleBusTracking()"><i class="fas fa-eye"></i><span>Ver Ônibus</span></button>
+            </div>
+
+            <div id="mapContainer">
+                <div id="map"></div>
+
+                <div class="fab-group">
+                    <button class="fab" id="btnLocation" title="Minha localização"><i class="fas fa-location-crosshairs"></i></button>
+                    <button class="fab" id="btnBusLocation" onclick="toggleBusTracking()" title="Rastrear ônibus"><i class="fas fa-bus"></i><div class="fab-badge" id="busNotification">!</div></button>
+                    <button class="fab" id="btnVoice"><i class="fas fa-microphone"></i></button>
+                </div>
+
+                <div id="formSheet">
+                    <div class="sheet-handle"></div>
+                    <div class="form-title">
+                        <h3><i class="fas fa-bus"></i> Agendar Ponto</h3>
+                        <button class="btn-close" id="btnCloseForm"><i class="fas fa-times"></i></button>
+                    </div>
+                    <form id="agendamentoForm">
+                        <div class="form-field">
+                            <label>Nome</label>
+                            <div class="input-group">
+                                <i class="input-icon fas fa-user"></i>
+                                <input type="text" id="nomeInput" placeholder="Seu nome completo" required>
+                                <button type="button" class="btn-mic" onclick="voiceInput('nomeInput')"><i class="fas fa-microphone"></i></button>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label>Ponto</label>
+                            <div class="input-group">
+                                <i class="input-icon fas fa-map-marker-alt"></i>
+                                <input type="text" id="pontoInput" readonly required>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label>Horário</label>
+                            <div class="input-group">
+                                <i class="input-icon fas fa-clock"></i>
+                                <select id="horarioSelect" required><option value="">Selecione</option></select>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-submit"><i class="fas fa-check-circle"></i> Confirmar Agendamento</button>
+                    </form>
+                </div>
+
+                <!-- MODAIS -->
+                <div id="proximityModal"><div class="proximity-card"><div class="proximity-icon">🚌</div><h2>Ônibus se aproximando!</h2><p>O ônibus está próximo do seu ponto:</p><div class="proximity-distance" id="proximityDistance">300m</div><p style="font-size:0.9rem;margin-top:-12px;"><strong id="proximityPoint">Ponto XX</strong></p><div class="notification-options"><button class="btn-notify btn-notify-sound" onclick="playNotificationSound()"><i class="fas fa-volume-up"></i> Tocar Alerta Sonoro</button><button class="btn-notify btn-notify-whatsapp" onclick="sendWhatsAppNotification()"><i class="fab fa-whatsapp"></i> Enviar Aviso no WhatsApp</button><button class="btn-notify btn-notify-close" onclick="closeProximityAlert()">OK, Entendi</button></div></div></div>
+                <div id="rainyWeatherModal"><div class="rainy-card"><div class="rainy-icon">⛈️</div><h2>Em dias de Chuva</h2><p>O <strong>Ponto 16</strong> estará temporariamente indisponível</p><div class="rainy-warning">⚠️ Por questões de segurança</div><div class="rainy-instructions"><p><strong>Motivo:</strong> Subida íngreme com risco em chuva.</p><p style="margin-top:12px;"><strong>Solução:</strong> Use o <strong>Ponto 14</strong>.</p></div><button class="btn-rainy-continue" onclick="continueWithPoint16()"><i class="fas fa-check-circle"></i> Continuar Agendamento</button></div></div>
+
+                <div class="toast" id="toast"><i class="fas fa-check-circle"></i><span id="toastMsg"></span></div>
+                <div class="loading" id="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <iframe name="hiddenFrame" style="display:none;"></iframe>
+
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <script>
+        // 
+        // CONFIGURAÇÕES GLOBAIS E FIREBASE
+        // 
+
+        // Firebase Configuration (Suas chaves)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAGUGmdy5-eS1bX4_UAHQ561chau60sCnw",
+            authDomain: "transporte-interno-43fe3.firebaseapp.com",
+            databaseURL: "https://transporte-interno-43fe3-default-rtdb.firebaseio.com",
+            projectId: "transporte-interno-43fe3",
+            storageBucket: "transporte-interno-43fe3.firebasestorage.app",
+            messagingSenderId: "1087527000558",
+            appId: "1:1087527000558:web:f81b42630e68cf8e6b56ff",
+            measurementId: "G-Y8RN16HZ12" // Embora não usado diretamente no JS, mantido para completude
+        };
+        const VAPID_KEY = "BFHh3SyGjBR290lkmVKBx7KgfNXOFdn4B1PcktU5MNaz3DhkNBwdAK7WK2d2USEzobwQNVV-v3yOVZzN1bIU8Sg";
+
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const messaging = firebase.messaging();
+
+        // 
+        // ESTADO GLOBAL DA APLICAÇÃO
+        // 
+        let map, userMarker, busTrackingMarker;
+        let voiceEnabled = false;
+        let voiceActive = false;
+        let recognition; // Web Speech API Recognition object
+        const synth = window.speechSynthesis; // Web Speech API Synthesis object
+        let proximityAlerted = {}; // Para controlar alertas de proximidade por ponto
+        let userPosition = null;
+        let scheduledPoint = null;
+        let watchPositionId = null; // ID para o watchPosition da geolocalização
+        let busTrackingEnabled = false;
+        let routeUnsubscribe = null; // Função para desinscrever do listener de rota
+        let busUnsubscribe = null; // Função para desinscrever do listener de ônibus
+        let pendingPoint = null; // Ponto selecionado antes do modal de chuva
+        let deferredPrompt = null; // Evento para instalação PWA
+
+        // Pontos de Ônibus
+        const pontos = [
+            {nome:"PORTARIA",coords:[-19.9978072,-43.9266727]},
+            {nome:"Ponto 30",coords:[-19.9977078,-43.9289372]},
+            {nome:"Ponto 28",coords:[-19.9986592,-43.9306448]},
+            {nome:"Ponto 29",coords:[-19.999421,-43.9326796]},
+            {nome:"Ponto 27",coords:[-20.0002531,-43.9314901]},
+            {nome:"Ponto 26",coords:[-20.0015469,-43.9333477]},
+            {nome:"Ponto 24",coords:[-20.003258,-43.9296246]},
+            {nome:"Ponto 25",coords:[-20.0050238,-43.9308419]},
+            {nome:"Ponto 21",coords:[-20.0027213,-43.9338594]},
+            {nome:"Ponto 22",coords:[-20.001474,-43.9355339]},
+            {nome:"Ponto 23",coords:[-20.0031588,-43.9364208]},
+            {nome:"Ponto 20",coords:[-20.0063663,-43.934352]},
+            {nome:"Ponto 19",coords:[-20.0085746,-43.9318072]},
+            {nome:"Ponto 17",coords:[-20.0104645,-43.9320381]},
+            {nome:"Ponto 18",coords:[-20.0088433,-43.9343321]},
+            {nome:"Ponto 12",coords:[-20.0088434,-43.9288248]},
+            {nome:"Ponto 13",coords:[-20.0094456,-43.9269802]},
+            {nome:"Ponto 14",coords:[-20.0075172,-43.9277972]},
+            {nome:"Ponto 16",coords:[-20.0068404,-43.9290337]},
+            {nome:"Ponto 15",coords:[-20.0079616,-43.9293497]},
+            {nome:"Ponto 09",coords:[-20.0110997,-43.9309597]},
+            {nome:"Ponto 10",coords:[-20.0120307,-43.9334509]},
+            {nome:"Ponto 11",coords:[-20.0098192,-43.9337648]},
+            {nome:"Ponto 08",coords:[-20.0102615,-43.9273848]},
+            {nome:"Ponto 05",coords:[-20.0114455,-43.9257426]},
+            {nome:"Ponto 06",coords:[-20.0112228,-43.9276231]},
+            {nome:"Ponto 07",coords:[-20.0108785,-43.9296971]},
+            {nome:"Ponto 04",coords:[-20.0068997,-43.9238609]},
+            {nome:"Ponto 03",coords:[-20.0047577,-43.9260624]},
+            {nome:"Ponto 02",coords:[-20.001753,-43.9270223]}
+        ];
+
+        // 
+        // FUNÇÕES DE UTILIDADE (UI, TOASTS, VIBRAÇÃO)
+        // 
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            vibrate(50);
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMsg');
+            const icon = toast.querySelector('i');
+
+            toast.className = `toast ${type}`;
+            msgEl.textContent = msg;
+            icon.className = type === 'success' ? 'fas fa-check-circle' : type === 'error' ? 'fas fa-exclamation-circle' : 'fas fa-exclamation-triangle';
+
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('show', show);
+        }
+
+        function vibrate(pattern) {
+            if (navigator.vibrate) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        function playNotificationSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                // Gera um som simples de "beep"
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        const osc = audioContext.createOscillator();
+                        const gain = audioContext.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioContext.destination);
+                        osc.type = 'sine'; // Onda senoidal
+                        osc.frequency.value = 800; // Frequência do som
+                        gain.gain.setValueAtTime(0.3, audioContext.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                        osc.start(audioContext.currentTime);
+                        osc.stop(audioContext.currentTime + 0.3);
+                    }, i * 400); // Toca 3 beeps com intervalo
+                }
+                showToast('Alerta sonoro tocado!', 'success');
+                vibrate(100);
+            } catch (error) {
+                console.log('Erro ao tocar som:', error);
+                showToast('Erro ao tocar som', 'error');
+            }
+        }
+
+        function todayStr() {
+            const d = new Date();
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        // 
+        // PWA INSTALLATION
+        // 
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            // Se o usuário já recusou antes, não mostra o banner de novo
+            if (localStorage.getItem('pwa_dismissed') !== 'true') {
+                showScreen('installScreen');
+            } else {
+                showScreen('welcomeScreen');
+            }
+        });
+
+        document.getElementById('btnInstallApp').addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    showToast('Aplicativo instalado com sucesso!', 'success');
+                } else {
+                    showToast('Instalação cancelada.', 'warning');
+                }
+                deferredPrompt = null;
+            } else {
+                showToast('O aplicativo já está instalado ou não pode ser instalado.', 'warning');
+            }
+            localStorage.setItem('pwa_dismissed', 'true'); // Marca que o usuário interagiu
+            showScreen('welcomeScreen');
+        });
+
+        document.getElementById('btnSkipInstall').addEventListener('click', () => {
+            localStorage.setItem('pwa_dismissed', 'true'); // Marca que o usuário pulou a instalação
+            showScreen('welcomeScreen');
+        });
+
+        // 
+        // FIREBASE MESSAGING (NOTIFICAÇÕES PUSH)
+        // 
+
+        async function initializeMessaging() {
+            if (!messaging || !('Notification' in window)) {
+                console.error('❌ Firebase Messaging ou Notification API não disponível');
+                return;
+            }
+
+            console.log('🔔 Inicializando Firebase Messaging...');
+
+            // Solicitar permissão
+            if (Notification.permission === 'default') {
+                console.log('📢 Solicitando permissão de notificação...');
+                const permission = await Notification.requestPermission();
+                console.log('📢 Permissão:', permission);
+                
+                if (permission !== 'granted') {
+                    console.warn('⚠️ Notificações não permitidas pelo usuário');
+                    showToast('Notificações bloqueadas. Habilite nas configurações do navegador.', 'warning');
+                    return;
+                }
+            }
+
+            // Obter token
+            if (Notification.permission === 'granted') {
+                try {
+                    // Certifica-se de que o Service Worker de mensagens está pronto
+                    const registration = await navigator.serviceWorker.ready;
+                    const token = await messaging.getToken({ 
+                        vapidKey: VAPID_KEY,
+                        serviceWorkerRegistration: registration
+                    });
+                    
+                    if (token) {
+                        console.log('✅ Token FCM obtido:', token.substring(0, 30) + '...');
+                        localStorage.setItem('fcm_token', token);
+                        window.fcmToken = token; // Disponibiliza globalmente
+                    } else {
+                        console.warn('⚠️ Token FCM vazio');
+                    }
+                } catch (error) {
+                    console.error('❌ Erro ao obter token FCM:', error);
+                    showToast('Erro ao obter token de notificação.', 'error');
+                }
+            }
+
+            // Listener para notificações em foreground (app aberto)
+            messaging.onMessage((payload) => {
+                console.log('📬 [FOREGROUND] Notificação recebida:', payload);
+                
+                const title = payload.notification?.title || "🚌 Nascentes";
+                const body = payload.notification?.body || "Você tem uma notificação";
+                
+                // Tocar som e vibrar
+                playNotificationSound();
+                vibrate([200, 100, 200, 100, 200]);
+                
+                // Exibir notificação visual (mesmo em foreground, para garantir)
+                if (Notification.permission === 'granted') {
+                    new Notification(title, {
+                        body: body,
+                        icon: "/icon-192x192.png", // Ícone para a notificação
+                        badge: "/icon-192x192.png", // Badge para Android
+                        tag: "nascentes-notification", // Agrupa notificações
+                        requireInteraction: true, // Mantém a notificação visível até o usuário interagir
+                        vibrate: [200, 100, 200, 100, 200]
+                    });
+                }
+                
+                // Mostrar toast na UI
+                showToast(`🚌 ${body}`, 'warning');
+            });
+
+            console.log('✅ Firebase Messaging inicializado');
+        }
+
+        // 
+        // GEOLOCALIZAÇÃO
+        // 
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371000; // Raio da Terra em metros
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2)**2 + Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) * Math.sin(dLon/2)**2;
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c; // Distância em metros
+        }
+
+        function requestLocation() {
+            if (!navigator.geolocation) {
+                showToast('Geolocalização não disponível no seu navegador', 'error');
+                return;
+            }
+            showLoading(true);
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    userPosition = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    const icon = L.icon({ iconUrl: "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png", iconSize: [25,41], iconAnchor: [12,41] });
+                    if (userMarker) map.removeLayer(userMarker);
+                    userMarker = L.marker([userPosition.lat, userPosition.lng], {icon}).addTo(map).bindPopup('📍 Você está aqui').openPopup();
+                    map.setView([userPosition.lat, userPosition.lng], 17);
+                    showLoading(false);
+                    showToast('Localização encontrada', 'success');
+                    speak('Localização encontrada');
+                    vibrate(100);
+                    checkProximity(); // Verifica proximidade após obter localização
+                },
+                (err) => {
+                    showLoading(false);
+                    console.error('Erro na geolocalização:', err);
+                    let msg = 'Não foi possível obter sua localização.';
+                    if (err.code === 1) msg = 'Permissão de localização negada.';
+                    else if (err.code === 2) msg = 'Localização indisponível.';
+                    else if (err.code === 3) msg = 'Tempo limite excedido ao tentar obter localização.';
+                    showToast(msg, 'error');
+                    speak('Erro ao obter localização');
+                    vibrate([100,50,100]);
+                },
+                { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 } // Aumentado timeout
+            );
+        }
+
+        function startLocationTracking() {
+            if (!navigator.geolocation) return;
+            // Limpa qualquer watchPosition anterior para evitar múltiplos rastreamentos
+            if (watchPositionId) {
+                navigator.geolocation.clearWatch(watchPositionId);
+            }
+
+            watchPositionId = navigator.geolocation.watchPosition(
+                (pos) => {
+                    userPosition = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    const icon = L.icon({ iconUrl: "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png", iconSize: [25,41], iconAnchor: [12,41] });
+                    if (userMarker) {
+                        userMarker.setLatLng([userPosition.lat, userPosition.lng]);
+                    } else {
+                        userMarker = L.marker([userPosition.lat, userPosition.lng], {icon}).addTo(map).bindPopup('📍 Você está aqui');
+                    }
+                    checkProximity(); // Verifica proximidade continuamente
+                },
+                (err) => console.error('Erro no rastreamento GPS:', err),
+                { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+            );
+        }
+
+        function stopLocationTracking() {
+            if (watchPositionId) {
+                navigator.geolocation.clearWatch(watchPositionId);
+                watchPositionId = null;
+                console.log('Rastreamento de localização parado.');
+            }
+        }
+
+        function checkProximity() {
+            if (!userPosition || !scheduledPoint) return;
+            const ponto = pontos.find(p => p.nome === scheduledPoint);
+            if (!ponto) return;
+            const distance = calculateDistance(userPosition.lat, userPosition.lng, ponto.coords[0], ponto.coords[1]);
+            
+            // Alerta se a distância for <= 300m e ainda não alertou para este ponto
+            if (distance <= 300 && !proximityAlerted[scheduledPoint]) {
+                proximityAlerted[scheduledPoint] = true; // Marca como alertado
+                showProximityAlert(scheduledPoint, Math.round(distance));
+            } else if (distance > 300 && proximityAlerted[scheduledPoint]) {
+                // Reseta o alerta se o usuário se afastar do ponto
+                proximityAlerted[scheduledPoint] = false;
+            }
+        }
+
+        function showProximityAlert(pointName, distance) {
+            document.getElementById('proximityPoint').textContent = pointName;
+            document.getElementById('proximityDistance').textContent = distance + 'm';
+            document.getElementById('proximityModal').classList.add('show');
+            playNotificationSound();
+            vibrate([200,100,200,100,200]);
+            if (voiceEnabled) speak(`Atenção! O ônibus está a ${distance} metros do ${pointName}. Prepare-se para embarcar!`);
+        }
+
+        function sendWhatsAppNotification() {
+            const p = document.getElementById('proximityPoint').textContent;
+            const d = document.getElementById('proximityDistance').textContent;
+            const message = `🚌 *ÔNIBUS CHEGANDO!*\n\nO ônibus está a ${d} do *${p}*.\n\nPrepare-se para embarcar!`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
+            showToast('Abrindo WhatsApp...', 'success');
+            vibrate(50);
+        }
+
+        function closeProximityAlert() {
+            document.getElementById('proximityModal').classList.remove('show');
+        }
+
+        // 
+        // MAPA (LEAFLET)
+        // 
+
+        function initMap() {
+            if (map) { // Se o mapa já existe, apenas invalida o tamanho
+                map.invalidateSize();
+                return;
+            }
+            map = L.map('map').setView([-19.99752, -43.92611], 17); // Coordenadas iniciais
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            const icon = L.divIcon({
+                className: 'bus-stop-marker',
+                html: `<div style="width:36px;height:36px;background:%234A769B;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:white;">📍</div>`,
+                iconSize: [36,36], iconAnchor: [18,36], popupAnchor: [0,-36]
+            });
+
+            pontos.forEach(p => {
+                L.marker(p.coords, {icon: icon, title: p.nome})
+                 .addTo(map)
+                 .bindPopup(`<b>${p.nome}</b>`)
+                 .on('click', () => selectPonto(p.nome));
+            });
+        }
+
+        function selectPonto(nome) {
+            const dia = new Date().getDay(); // 0 = Domingo, 1 = Segunda, ..., 6 = Sábado
+
+            // Regra: Sábado (dia 6) Ponto 13 e Ponto 24 sem agendamento
+            if (dia === 6 && (nome === "Ponto 13" || nome === "Ponto 24")) {
+                showToast('Sábado: Ponto sem agendamento disponível.', 'warning');
+                vibrate([200,100,200]);
+                return;
+            }
+
+            // Regra: Ponto 16 em dias de chuva
+            if (nome === "Ponto 16") {
+                pendingPoint = nome; // Guarda o ponto para depois do modal
+                showRainyAlert();
+                return;
+            }
+
+            scheduledPoint = nome;
+            proximityAlerted[nome] = false; // Reseta o alerta de proximidade para este ponto
+            document.getElementById('pontoInput').value = nome;
+            fillHorarios(nome);
+            showForm();
+            vibrate(50);
+        }
+
+        function fillHorarios(ponto) {
+            const select = document.getElementById('horarioSelect');
+            select.innerHTML = '<option value="">Selecione</option>'; // Limpa e adiciona opção padrão
+
+            const dia = new Date().getDay();
+            let horarios = [];
+
+            // Horários de segunda a sexta
+            if (dia >= 1 && dia <= 5) {
+                horarios = ["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00"];
+            }
+            // Horários de sábado
+            else if (dia === 6) {
+                // Já tratamos Ponto 13 e 24 em selectPonto, então aqui só adicionamos os horários
+                horarios = ["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00"];
+            }
+            // Horários de domingo (exemplo, pode ser ajustado)
+            else { // dia === 0 (Domingo)
+                horarios = ["08:00","12:00","14:00","16:00","18:00"];
+            }
+
+            horarios.forEach(h => {
+                const opt = document.createElement('option');
+                opt.value = h;
+                opt.textContent = h;
+                select.appendChild(opt);
+            });
+
+            // Adiciona listener para quando o horário for selecionado
+            select.onchange = () => {
+                if (select.value) {
+                    subscribeRouteStatus(select.value);
+                } else {
+                    if (routeUnsubscribe) {
+                        routeUnsubscribe();
+                        routeUnsubscribe = null;
+                    }
+                }
+            };
+        }
+
+        function updateBusMarker(lat, lng, bearing) {
+            if (!map) return;
+
+            const busIconHtml = `<div style="width:45px;height:45px;transform:rotate(${bearing}deg);transition:transform .5s;font-size:2rem;">🚌</div>`;
+            const busIcon = L.divIcon({
+                className: 'bus-tracking-marker',
+                html: busIconHtml,
+                iconSize: [45,45], iconAnchor: [22,45]
+            });
+
+            if (!busTrackingMarker) {
+                busTrackingMarker = L.marker([lat, lng], { icon: busIcon, draggable: false }).addTo(map);
+                busTrackingMarker.bindPopup('🚌 Ônibus em rota').openPopup();
+            } else {
+                busTrackingMarker.setLatLng([lat, lng]);
+                // Atualiza a rotação do ícone
+                busTrackingMarker.setIcon(L.divIcon({
+                    className: 'bus-tracking-marker',
+                    html: busIconHtml,
+                    iconSize: [45,45], iconAnchor: [22,45]
+                }));
+            }
+            // Centraliza o mapa no ônibus se o rastreamento estiver ativo
+            if (busTrackingEnabled) {
+                map.setView([lat, lng], map.getZoom());
+            }
+        }
+
+        // 
+        // VOZ (WEB SPEECH API)
+        // 
+
+        function speak(text) {
+            if (!voiceEnabled) return;
+            try { synth.cancel(); } catch (e) { console.warn("Erro ao cancelar fala anterior:", e); }
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'pt-BR';
+            synth.speak(u);
+        }
+
+        function initVoice() {
+            if (!('webkitSpeechRecognition' in window)) {
+                console.warn('Web Speech API (webkitSpeechRecognition) não disponível.');
+                return;
+            }
+            recognition = new window.webkitSpeechRecognition();
+            recognition.lang = 'pt-BR';
+            recognition.continuous = false; // Para comandos, queremos uma única fala
+            recognition.interimResults = false;
+
+            recognition.onresult = (e) => {
+                const text = e.results[e.results.length - 1][0].transcript.trim().toLowerCase();
+                console.log('Comando de voz recebido:', text);
+                handleCommand(text);
+            };
+
+            recognition.onerror = (e) => {
+                console.error('Erro no reconhecimento de voz:', e.error);
+                if (e.error === 'no-speech') {
+                    showToast('Nenhuma fala detectada.', 'warning');
+                } else if (e.error === 'not-allowed') {
+                    showToast('Permissão de microfone negada.', 'error');
+                }
+                voiceActive = false; // Desativa o modo de escuta
+                document.getElementById('btnVoice').classList.remove('voice-active');
+                document.getElementById('btnVoiceToggle').classList.remove('active');
+                document.getElementById('btnVoiceToggle').querySelector('i').className = 'fas fa-microphone-slash';
+            };
+
+            recognition.onend = () => {
+                console.log('Reconhecimento de voz encerrado.');
+                if (voiceActive) { // Se o modo de escuta ainda estiver ativo, reinicia
+                    setTimeout(() => {
+                        try { recognition.start(); } catch (e) { console.warn("Erro ao reiniciar reconhecimento:", e); }
+                    }, 300);
+                }
+            };
+        }
+
+        function handleCommand(cmd) {
+            if (!cmd) return;
+
+            // Comandos de navegação
+            if (cmd.includes('abrir mapa') || cmd.includes('mapa')) { goToMap(); speak('Abrindo mapa'); return; }
+            if (cmd.includes('minha localização') || cmd.includes('onde estou')) { requestLocation(); return; }
+            if (cmd.includes('fechar formulário') || cmd.includes('fechar')) { hideForm(); speak('Formulário fechado'); return; }
+            if (cmd.includes('rastrear ônibus') || cmd.includes('ônibus')) { toggleBusTracking(); return; }
+
+            // Seleção de ponto
+            const pontoMatch = cmd.match(/ponto\s+(\d+)|portaria/);
+            if (pontoMatch) {
+                const alvo = pontoMatch[0].toUpperCase();
+                const nomePonto = alvo.includes('PORTARIA') ? 'PORTARIA' : `Ponto ${pontoMatch[1]}`;
+                const p = pontos.find(pp => pp.nome.toUpperCase() === nomePonto);
+                if (p) { selectPonto(p.nome); speak(`${p.nome} selecionado`); return; }
+            }
+
+            // Seleção de horário
+            let h = cmd.match(/(\d{1,2})[:h\s]?(\d{2})?/);
+            if (h && document.getElementById('horarioSelect')) {
+                const hh = String(h[1]).padStart(2,'0');
+                const mm = String(h[2] || '00').padStart(2,'0');
+                const target = `${hh}:${mm}`;
+                const sel = document.getElementById('horarioSelect');
+                const opt = Array.from(sel.options).find(o => o.value === target);
+                if (opt) { sel.value = target; subscribeRouteStatus(target); speak(`Horário ${target} selecionado`); return; }
+            }
+
+            // Preenchimento de nome
+            const nomeMatch = cmd.match(/meu nome é (.+)/);
+            if (nomeMatch && document.getElementById('nomeInput')) {
+                const nome = nomeMatch[1].trim();
+                document.getElementById('nomeInput').value = nome;
+                speak(`Nome ${nome} preenchido`);
+                return;
+            }
+        }
+
+        function voiceInput(fieldId) {
+            if (!('webkitSpeechRecognition' in window)) { showToast('Voz não disponível', 'warning'); return; }
+            const tmpRecognition = new window.webkitSpeechRecognition();
+            tmpRecognition.lang = 'pt-BR';
+            tmpRecognition.continuous = false;
+            tmpRecognition.onresult = (e) => {
+                const txt = e.results[0][0].transcript.trim();
+                const el = document.getElementById(fieldId);
+                if (el) el.value = txt;
+                showToast('Texto capturado por voz', 'success');
+            };
+            tmpRecognition.onerror = (e) => {
+                console.error('Erro no ditado por voz:', e.error);
+                showToast('Erro no ditado por voz.', 'error');
+            };
+            tmpRecognition.start();
+            vibrate(80);
+        }
+
+        function toggleVoice() {
+            if (!recognition) {
+                showToast('Assistente de voz não inicializado.', 'error');
+                return;
+            }
+            if (!voiceEnabled) {
+                showToast('Ative o Assistente de Voz nas regras para usá-lo.', 'warning');
+                return;
+            }
+
+            voiceActive = !voiceActive;
+            const fab = document.getElementById('btnVoice');
+            const toggle = document.getElementById('btnVoiceToggle');
+            const icon = toggle.querySelector('i');
+
+            if (voiceActive) {
+                fab.classList.add('voice-active');
+                icon.className = 'fas fa-microphone';
+                toggle.classList.add('active');
+                try { recognition.start(); } catch (e) { console.warn("Erro ao iniciar reconhecimento:", e); }
+                speak('Assistente ativado. Diga seu comando.');
+                vibrate([100,50,100]);
+            } else {
+                fab.classList.remove('voice-active');
+                icon.className = 'fas fa-microphone-slash';
+                toggle.classList.remove('active');
+                try { recognition.stop(); } catch (e) { console.warn("Erro ao parar reconhecimento:", e); }
+                speak('Assistente desativado.');
+                vibrate(50);
+            }
+        }
+
+        // 
+        // FIREBASE DATABASE INTERACTION
+        // 
+
+        document.getElementById('agendamentoForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = (document.getElementById('nomeInput')?.value || '').trim();
+            const point = (document.getElementById('pontoInput')?.value || '').trim();
+            const horario = (document.getElementById('horarioSelect')?.value || '').trim();
+            if (!name || !point || !horario) {
+                showToast('Preencha Nome, Ponto e Horário', 'warning');
+                return;
+            }
+
+            const wants = confirm('Deseja receber notificação quando o motorista iniciar a rota?');
+            let token = null;
+            if (wants) {
+                token = localStorage.getItem('fcm_token'); // Pega o token já obtido
+                if (!token) {
+                    showToast('Não foi possível obter o token de notificação. Verifique as permissões.', 'error');
+                    // Tenta obter o token novamente se não tiver
+                    await initializeMessaging();
+                    token = localStorage.getItem('fcm_token');
+                }
+            }
+
+            try {
+                showLoading(true);
+                const date = todayStr();
+                const keyRef = database.ref(`bookings/${date}/${horario}`).push();
+                await keyRef.set({
+                    name,
+                    point,
+                    horario,
+                    token: token || '', // Salva o token se o usuário aceitou
+                    createdAt: firebase.database.ServerValue.TIMESTAMP
+                });
+                showLoading(false);
+                showToast('Agendamento salvo!', 'success');
+                hideForm();
+                subscribeRouteStatus(horario); // Começa a ouvir o status da rota
+            } catch (err) {
+                console.error('Erro ao salvar agendamento:', err);
+                showLoading(false);
+                showToast('Erro ao salvar agendamento no banco de dados.', 'error');
+            }
+        });
+
+        function subscribeRouteStatus(horario) {
+            if (routeUnsubscribe) {
+                routeUnsubscribe(); // Desinscreve do listener anterior
+                routeUnsubscribe = null;
+            }
+            if (!horario) return;
+
+            const routeRef = database.ref(`/routes/${todayStr()}/${horario}/status`);
+            const handler = (snap) => {
+                const status = snap.val();
+                console.log(`Status da rota para ${horario}:`, status);
+                if (status === 'started') {
+                    document.getElementById('statusMessage').textContent = `Seu ônibus iniciou a rota! (${horario})`;
+                    document.getElementById('busStatusBanner').classList.add('show');
+                    document.getElementById('busNotification').classList.add('show');
+                    showToast(`🚌 Ônibus do horário ${horario} iniciou a rota!`, 'warning');
+                    playNotificationSound();
+                    vibrate([200,100,200]);
+                    if (voiceEnabled) speak(`Atenção! O ônibus do horário ${horario} iniciou a rota.`);
+                } else {
+                    document.getElementById('busStatusBanner').classList.remove('show');
+                    document.getElementById('busNotification').classList.remove('show');
+                }
+            };
+            routeRef.on('value', handler);
+            routeUnsubscribe = () => routeRef.off('value', handler); // Guarda a função para desinscrever
+        }
+
+        function toggleBusTracking() {
+            busTrackingEnabled = !busTrackingEnabled;
+            const btn = document.getElementById('btnTrackToggle');
+            const btnIcon = btn.querySelector('i');
+            const btnText = btn.querySelector('span');
+            const fabBtn = document.getElementById('btnBusLocation');
+
+            if (busTrackingEnabled) {
+                btn.classList.add('tracking');
+                btnIcon.className = 'fas fa-eye-slash';
+                btnText.textContent = 'Ocultar';
+                fabBtn.classList.add('voice-active'); // Usa a classe para indicar rastreamento ativo
+                subscribeBusLocation();
+                showToast('Rastreamento do ônibus ativado', 'success');
+                vibrate(100);
+            } else {
+                btn.classList.remove('tracking');
+                btnIcon.className = 'fas fa-eye';
+                btnText.textContent = 'Ver Ônibus';
+                fabBtn.classList.remove('voice-active');
+                unsubscribeBusLocation();
+                if (busTrackingMarker && map) {
+                    map.removeLayer(busTrackingMarker);
+                    busTrackingMarker = null;
+                }
+                showToast('Rastreamento desativado', 'info');
+                vibrate(50);
+            }
+        }
+
+        function subscribeBusLocation() {
+            if (busUnsubscribe) return; // Já está inscrito
+
+            const busLocationRef = database.ref('/busLocation/current');
+            const handler = (snap) => {
+                const v = snap.val();
+                if (v && v.lat && v.lng) {
+                    updateBusMarker(v.lat, v.lng, v.bearing || 0);
+                } else {
+                    console.warn('Dados de localização do ônibus inválidos ou ausentes.');
+                    if (busTrackingMarker && map) {
+                        map.removeLayer(busTrackingMarker);
+                        busTrackingMarker = null;
+                    }
+                }
+            };
+            busLocationRef.on('value', handler);
+            busUnsubscribe = () => busLocationRef.off('value', handler);
+        }
+
+        function unsubscribeBusLocation() {
+            if (busUnsubscribe) {
+                busUnsubscribe();
+                busUnsubscribe = null;
+                console.log('Desinscrito do rastreamento de ônibus.');
+            }
+        }
+
+        // 
+        // NAVEGAÇÃO ENTRE TELAS E MODAIS
+        // 
+
+        function goToRules() { showScreen('rulesScreen'); }
+        function goToMap() {
+            showScreen('mapScreen');
+            setTimeout(() => {
+                initMap(); // Inicializa ou atualiza o mapa
+                map.invalidateSize(); // Garante que o mapa seja renderizado corretamente
+                startLocationTracking(); // Inicia o rastreamento da localização do usuário
+            }, 100); // Pequeno delay para garantir que a tela esteja visível
+        }
+        function backToRules() {
+            showScreen('rulesScreen');
+            stopLocationTracking(); // Para o rastreamento de localização do usuário
+            unsubscribeBusLocation(); // Para o rastreamento do ônibus
+            if (routeUnsubscribe) {
+                routeUnsubscribe();
+                routeUnsubscribe = null;
+            }
+            // Limpa o marcador do ônibus se existir
+            if (busTrackingMarker && map) {
+                map.removeLayer(busTrackingMarker);
+                busTrackingMarker = null;
+            }
+            // Esconde o banner de status do ônibus
+            document.getElementById('busStatusBanner').classList.remove('show');
+            document.getElementById('busNotification').classList.remove('show');
+        }
+        function showForm() { document.getElementById('formSheet').classList.add('show'); }
+        function hideForm() { document.getElementById('formSheet').classList.remove('show'); }
+        function showRainyAlert() { document.getElementById('rainyWeatherModal').classList.add('show'); showToast('⚠️ Aviso: Ponto 16 em risco', 'warning'); vibrate([300,150,300]); }
+        function continueWithPoint16() {
+            document.getElementById('rainyWeatherModal').classList.remove('show');
+            if (pendingPoint) {
+                scheduledPoint = pendingPoint;
+                proximityAlerted[pendingPoint] = false;
+                document.getElementById('pontoInput').value = pendingPoint;
+                fillHorarios(pendingPoint);
+                showForm();
+                speak(`${pendingPoint} selecionado`);
+                vibrate(50);
+                pendingPoint = null;
+            }
+        }
+
+        // 
+        // EVENT LISTENERS GLOBAIS
+        // 
+
+        document.getElementById('voiceToggle').addEventListener('change', (e) => {
+            voiceEnabled = e.target.checked;
+            const icon = document.getElementById('btnVoiceToggle').querySelector('i');
+            icon.className = voiceEnabled ? 'fas fa-microphone' : 'fas fa-microphone-slash';
+            if (voiceEnabled) {
+                speak('Assistente de voz ativado');
+                showToast('Assistente de voz ativado', 'info');
+                vibrate(100);
+            } else {
+                speak('Assistente de voz desativado');
+                showToast('Assistente de voz desativado', 'info');
+                vibrate(50);
+                if (voiceActive) toggleVoice(); // Se estava ativo, desativa
+            }
+        });
+        document.getElementById('acceptCheck').addEventListener('change', (e) => {
+            document.getElementById('btnGoMap').disabled = !e.target.checked;
+        });
+        document.getElementById('btnGoMap').addEventListener('click', goToMap);
+        document.getElementById('btnLocation').addEventListener('click', requestLocation);
+        document.getElementById('btnVoice').addEventListener('click', toggleVoice);
+        document.getElementById('btnVoiceToggle').addEventListener('click', toggleVoice);
+        document.getElementById('btnCloseForm').addEventListener('click', hideForm);
+
+        // 
+        // INICIALIZAÇÃO DA APLICAÇÃO
+        // 
+
+        // Inicializa o reconhecimento de voz
+        initVoice();
+
+        // Registra Service Workers
+        if ('serviceWorker' in navigator) {
+            console.log('📱 Registrando Service Workers...');
+
+            // Registrar SW principal
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => {
+                    console.log('✅ Service Worker principal registrado:', reg.scope);
+                })
+                .catch(err => {
+                    console.error('❌ Erro ao registrar SW principal:', err);
+                });
+
+            // Registrar SW de mensagens (CRÍTICO)
+            navigator.serviceWorker.register('firebase-messaging-sw.js')
+                .then(reg => {
+                    console.log('✅ Firebase Messaging Service Worker registrado:', reg.scope);
+                    // Após o registro, inicializa o Firebase Messaging
+                    initializeMessaging();
+                })
+                .catch(err => {
+                    console.error('❌ Erro ao registrar Firebase Messaging SW:', err);
+                });
+        } else {
+            console.warn('Service Workers não são suportados neste navegador.');
+            showToast('Seu navegador não suporta Service Workers. Algumas funcionalidades podem não funcionar.', 'error');
+        }
+
+        // Lógica para exibir a tela inicial correta
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+                if (!isStandalone && localStorage.getItem('pwa_dismissed') !== 'true') {
+                    showScreen('installScreen');
+                } else {
+                    showScreen('welcomeScreen');
+                }
+            }, 1200); // Pequeno delay para evitar flash de conteúdo
+        });
+    </script>
+</body>
+</html>

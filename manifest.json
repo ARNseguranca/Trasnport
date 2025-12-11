@@ -1,0 +1,62 @@
+{
+  "name": "Nascentes - Transporte",
+  "short_name": "Nascentes",
+  "description": "Sistema de Marcação de Pontos de Ônibus Internos - Nascentes Vale dos Cristais",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0e12",
+  "theme_color": "#4A769B",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logotipo1.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Agendar Ponto",
+      "short_name": "Agendar",
+      "description": "Agende um ponto de ônibus",
+      "url": "/?action=agendar",
+      "icons": [
+        {
+          "src": "/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Ver Mapa",
+      "short_name": "Mapa",
+      "description": "Visualize o mapa dos pontos de ônibus",
+      "url": "/?action=mapa",
+      "icons": [
+        {
+          "src": "/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://seu-dominio.com/manifest.json"
+    }
+  ]
+}
